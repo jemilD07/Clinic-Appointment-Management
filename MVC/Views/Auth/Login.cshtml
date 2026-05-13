@@ -1,0 +1,132 @@
+@{
+    ViewData["title"] = "Login page";
+}
+
+<link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+
+<div class="page-wrapper">
+    <div class="login-container">
+        <div class="brand">
+            <div class="brand-icon">🏥</div>
+            <div>
+                <div class="brand-text">MediCare</div>
+                <small>PATIENT PORTAL</small>
+            </div>
+        </div>
+
+        <div class="title">Welcome back</div>
+        <div class="subtitle">Sign in to manage your appointments</div>
+
+        <form asp-controller="Auth" asp-action="Login" method="post">
+            <div id="loginForm"></div>
+            <div class="links">
+                <p>Don't have an account? <a href="/Auth/Register">Create one</a></p>
+            </div>
+        </form>
+    </div>
+
+    <div class="login-image">
+        <img src="/image/image.png" alt="Doctor">
+    </div>
+
+</div>
+
+@section Scripts{
+<script>
+
+$(document).ready(function(){
+
+    var form = $("#loginForm").kendoForm({
+
+        formData:{
+            c_Email:"",
+            c_Password:""
+        },
+
+        orientation:"vertical",
+
+        items:[
+
+            {
+                field:"c_Email",
+                label:"Email Address",
+                editor:function(container,options){
+
+                    $('<div class="input-group">\
+                        <i class="k-icon k-i-email"></i>\
+                        <input type="text" name="'+options.field+'" class="k-textbox" placeholder="Enter you email address"/>\
+                    </div>').appendTo(container);
+
+                }
+            },
+
+            {
+                field:"c_Password",
+                label:"Password",
+                editor:function(container,options){
+
+                    $('<div class="input-group">\
+                        <i class="k-icon k-i-lock"></i>\
+                        <input type="password" name="'+options.field+'" class="k-textbox" placeholder="Enter your password"/>\
+                    </div>').appendTo(container);
+
+                }
+            }
+
+        ],
+
+        buttonsTemplate:'<button type="submit" id="loginBtn" class="k-button">Sign In →</button>'
+
+    }).data("kendoForm");
+
+    var validator = $("form").kendoValidator({
+        rules:{
+            emailRequired:function(input){
+                if(input.is("[name='c_Email']")){
+                    return input.val().trim() !== "";
+                }
+                return true;
+            },
+
+            emailFormat:function(input){
+                if(input.is("[name='c_Email']")){
+                var emailPattern = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+                    return emailPattern.test(input.val());
+                }
+                return true;
+            },
+
+            passwordRequired:function(input){
+                if(input.is("[name='c_Password']")){
+                    return input.val().trim() !== "";
+                }
+                return true;
+            },
+
+            passwordLength:function(input){
+                if(input.is("[name='c_Password']")){
+                    return input.val().length >= 6;
+                }
+                return true;
+            }
+        },
+
+        messages:{
+            emailRequired:"Email is required",
+            emailFormat:"Enter valid email address",
+            passwordRequired:"Password is required",
+            passwordLength:"Password must be at least 6 characters"
+        }
+    }).data("kendoValidator");
+
+    $("form").on("submit",function(e){
+        if(!validator.validate()){
+            e.preventDefault();
+        }
+    });
+
+});
+
+</script>
+
+}

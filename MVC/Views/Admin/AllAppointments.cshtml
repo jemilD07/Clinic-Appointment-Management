@@ -1,0 +1,229 @@
+@{
+    ViewData["Title"] = "All Appointments";
+    Layout = "_AdminLayout";
+}
+
+<section>
+    <div class="page-title">
+        <h1>All Appointments</h1>
+        <p>Search, filter and update appointment status.</p>
+    </div>
+
+    <div class="filter-row mb-3">
+        <div class="row">
+            <div class="col-md-4">
+                <input id="searchAppointment" class="form-control"
+                       placeholder="Search patient, department or appointment ID" />
+            </div>
+            <div class="col-md-3">
+                <input id="departmentFilter" />
+            </div>
+            <div class="col-md-3">
+                <input id="statusFilter" />
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" id="refreshGridBtn">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="appointmentsGrid"></div>
+</section>
+
+<div id="notify"></div>
+
+@section Scripts {
+<script>
+    $(document).ready(function () {
+
+        if (typeof kendo === "undefined") {
+            $("#appointmentsGrid").html("<div class='alert alert-danger'>Kendo UI library not loaded.</div>");
+            return;
+        }
+
+        // Department DDL
+        $("#departmentFilter").kendoDropDownList({
+            dataTextField:  "c_DepartmentName",
+            dataValueField: "c_DepartmentId",
+            dataSource: {
+                transport: {
+                    read: { url: "/Admin/GetDepartments", dataType: "json" }
+                }
+            },
+            optionLabel: "All Departments",
+            filter: "contains",
+            suggest: true
+        });
+
+        // Status DDL — optionLabel handles empty selection correctly
+        $("#statusFilter").kendoDropDownList({
+            dataTextField:  "text",
+            dataValueField: "value",
+            optionLabel: "All Status",
+            dataSource: [
+                { text: "Confirmed", value: "Confirmed" },
+                { text: "Pending",   value: "Pending"   },
+                { text: "Cancelled", value: "Cancelled" }
+            ]
+        });
+
+        // Grid
+        $("#appointmentsGrid").kendoGrid({
+            dataSource: {
+                transport: {
+                    read: {
+                        url: "/Admin/GetAppointments",
+                        dataType: "json",
+                        data: function () {
+                            return {
+                                search:       $("#searchAppointment").val(),
+                                departmentId: $("#departmentFilter").data("kendoDropDownList").value(),
+                                status:       $("#statusFilter").data("kendoDropDownList").value()
+                            };
+                        }
+                    }
+                },
+                pageSize: 10,
+                schema: {
+                    model: {
+                        id: "appointmentId",
+                        fields: {
+                            appointmentId:   { type: "number" },
+                            patientId:       { type: "number" },
+                            patientName:     { type: "string" },
+                            departmentName:  { type: "string" },
+                            appointmentDate: { type: "string" },
+                            appointmentTime: { type: "string" },
+                            status:          { type: "string" }
+                        }
+                    }
+                }
+            },
+            sortable:   true,
+            filterable: true,
+            pageable: {
+                refresh:     true,
+                pageSizes:   [5, 10, 20, 50],
+                buttonCount: 5
+            },
+            columns: [
+                { field: "appointmentId",  title: "ID",         width: 80  },
+                { field: "patientName",    title: "Patient",    width: 150 },
+                { field: "departmentName", title: "Department", width: 150 },
+                {
+                    field: "appointmentDate",
+                    title: "Date",
+                    width: 130,
+                    template: function (d) {
+                        if (!d.appointmentDate) return "";
+                        var dt = new Date(d.appointmentDate);
+                        if (isNaN(dt.getTime())) return d.appointmentDate;
+                        var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                        return String(dt.getUTCDate()).padStart(2,"0") + " " + months[dt.getUTCMonth()] + " " + dt.getUTCFullYear();
+                    }
+                },
+                { field: "appointmentTime", title: "Time", width: 100 },
+                {
+                    field: "status",
+                    title: "Status",
+                    width: 120,
+                    template: function (d) {
+                        var s = d.status || "Pending";
+                        return "<span class='status-pill status-" + s.toLowerCase() + "'>" + s + "</span>";
+                    }
+                },
+                {
+                    title: "Change Status",
+                    width: 200,
+                    template: function (d) {
+                        var s = d.status || "Pending";
+                        if (s === "Cancelled") return "";
+                        var btns = "";
+                        if (s !== "Confirmed") {
+                            btns += "<button class='btn btn-success btn-sm me-1' "
+                                  + "onclick='updateStatus("
+                                  + d.appointmentId + ","
+                                  + "\"Confirmed\","
+                                  + d.patientId + ","
+                                  + "\"" + d.departmentName  + "\","
+                                  + "\"" + d.appointmentDate + "\","
+                                  + "\"" + d.appointmentTime + "\""
+                                  + ")'>Confirm</button>";
+                        }
+                        btns += "<button class='btn btn-danger btn-sm' "
+                              + "onclick='updateStatus("
+                              + d.appointmentId + ","
+                              + "\"Cancelled\","
+                              + d.patientId + ","
+                              + "\"" + d.departmentName  + "\","
+                              + "\"" + d.appointmentDate + "\","
+                              + "\"" + d.appointmentTime + "\""
+                              + ")'>Cancel</button>";
+                        return btns;
+                    }
+                }
+            ]
+        });
+
+        // Apply button
+        $("#refreshGridBtn").on("click", function () {
+            $("#appointmentsGrid").data("kendoGrid").dataSource.read();
+        });
+
+        // Enter key on search
+        $("#searchAppointment").on("keypress", function (e) {
+            if (e.which === 13)
+                $("#appointmentsGrid").data("kendoGrid").dataSource.read();
+        });
+
+        // Debounced auto-search
+        var searchTimer;
+        $("#searchAppointment").on("input", function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                $("#appointmentsGrid").data("kendoGrid").dataSource.read();
+            }, 400);
+        });
+
+        // Dropdown change
+        $("#departmentFilter, #statusFilter").on("change", function () {
+            $("#appointmentsGrid").data("kendoGrid").dataSource.read();
+        });
+    }); 
+
+    // Notification widget — outside ready so updateStatus can access it
+    var notification = $("#notify").kendoNotification({
+        position:      { pinned: true, right: 20, top: 20 },
+        autoHideAfter: 2500
+    }).data("kendoNotification");
+
+    function updateStatus(appointmentId, status, patientId, name, date, time) {
+        $.ajax({
+            url:         "/Admin/UpdateAppointmentStatus", 
+            type:        "POST",
+            contentType: "application/json",
+            data: JSON.stringify({
+                appointmentId: appointmentId,
+                status:        status,
+                department:    name, 
+                date:          date,
+                time:          time,
+                patientId:     patientId      // lowercase 'i' — matches C# model
+            }),
+            success: function () {
+                // ✅ Update the row directly — no server re-fetch, no race condition
+                var grid = $("#appointmentsGrid").data("kendoGrid");
+                var item = grid.dataSource.get(appointmentId);
+                if (item) {
+                    item.set("status", status);   // triggers template re-render in place
+                }
+                notification.show("Status changed to " + status + " for " + name + " on " + date, "success");
+            },
+            error: function (xhr) {
+                var msg = xhr.responseJSON?.message || "Status update failed";
+                alert(msg);
+            }
+        });
+    }
+</script>
+}

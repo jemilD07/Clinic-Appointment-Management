@@ -1,0 +1,321 @@
+@model MVC.Models.PatientModel
+@{
+    ViewData["title"] = "Register | MediCare";
+}
+
+<link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+
+<div class="page-wrapper">
+    <div class="register-container">
+
+        <!-- Brand -->
+        <div class="brand">
+            <div class="brand-icon">🏥</div>
+            <div>
+                <div class="brand-text">MediCare</div>
+                <small style="color:#6b7280;">PATIENT PORTAL</small>
+            </div>
+        </div>
+
+        <div class="title">Create Account</div>
+        <div class="subtitle">Register to book and manage your appointments</div>
+
+        <!-- Server-side error flash -->
+        @if (TempData["error"] != null)
+        {
+            <div class="alert alert-danger">⚠️ @TempData["error"]</div>
+        }
+
+        <form asp-controller="Auth" asp-action="Register" method="post" enctype="multipart/form-data" id="registerForm">
+
+            <div class="form-grid">
+
+                <!-- Full Name -->
+                <div class="field-group full-width">
+                    <label for="c_Name">Full Name <span class="required">*</span></label>
+                    <input id="c_Name" name="c_Name" type="text"
+                           placeholder="Enter your full name"
+                           value="@Model?.c_Name" />
+                    <span class="field-error" id="nameError"></span>
+                </div>
+
+                <!-- Email -->
+                <div class="field-group">
+                    <label for="c_Email">Email Address <span class="required">*</span></label>
+                    <input id="c_Email" name="c_Email" type="text"
+                           placeholder="you@example.com"
+                           value="@Model?.c_Email" />
+                    <span class="field-error" id="emailError"></span>
+                </div>
+
+                <!-- Mobile -->
+                <div class="field-group">
+                    <label for="c_Mobile">Mobile Number <span class="required">*</span></label>
+                    <input id="c_Mobile" name="c_Mobile" type="text"
+                           placeholder="10-digit mobile number"
+                           value="@Model?.c_Mobile" />
+                    <span class="field-error" id="mobileError"></span>
+                </div>
+
+                <!-- Password -->
+                <div class="field-group full-width">
+                    <label for="c_Password">Password <span class="required">*</span></label>
+                    <input id="c_Password" name="c_Password" type="password"
+                           placeholder="Min 8 chars, upper, lower, number & special char" />
+                    <span class="field-error" id="passwordError"></span>
+                </div>
+
+                <!-- Gender -->
+                <div class="field-group full-width">
+                    <label>Gender <span class="required">*</span></label>
+                    <div class="gender-group" id="genderGroup">
+                        <label>
+                            <input type="radio" name="c_Gender" value="Male"
+                                   @(Model?.c_Gender == "Male" ? "checked" : "") />
+                            Male
+                        </label>
+                        <label>
+                            <input type="radio" name="c_Gender" value="Female"
+                                   @(Model?.c_Gender == "Female" ? "checked" : "") />
+                            Female
+                        </label>
+                        <label>
+                            <input type="radio" name="c_Gender" value="Other"
+                                   @(Model?.c_Gender == "Other" ? "checked" : "") />
+                            Other
+                        </label>
+                    </div>
+                    <span class="field-error" id="genderError"></span>
+                </div>
+
+                <!-- State Dropdown -->
+                <div class="field-group">
+                    <label for="c_StateId">State <span class="required">*</span></label>
+                    <select id="c_StateId" name="c_StateId"></select>
+                    <span class="field-error" id="stateError"></span>
+                </div>
+
+                <!-- City Dropdown -->
+                <div class="field-group">
+                    <label for="c_CityId">City <span class="required">*</span></label>
+                    <select id="c_CityId" name="c_CityId"></select>
+                    <span class="field-error" id="cityError"></span>
+                </div>
+
+                <!-- Profile Image (optional) -->
+                <div class="field-group full-width">
+                    <label>Profile Photo <span style="color:#9ca3af; font-weight:400;">(optional)</span></label>
+                    <div class="image-upload-area" id="uploadArea">
+                        <input type="file" id="c_ImageFile" name="c_ImageFile"
+                               accept="image/png, image/jpeg, image/jpg, image/webp" />
+                        <div class="upload-icon">📷</div>
+                        <p><strong>Click to upload</strong> or drag & drop</p>
+                        <p style="margin-top:4px;">PNG, JPG, WEBP — max 5 MB</p>
+                        <img id="imagePreview" src="" alt="Preview" />
+                    </div>
+                </div>
+
+            </div><!-- /form-grid -->
+
+            <button type="submit" class="submit-btn" id="registerBtn">
+                Create Account →
+            </button>
+
+            <div class="links">
+                Already have an account? <a href="/Auth/Login">Sign in</a>
+            </div>
+
+        </form>
+    </div>
+
+    <div class="login-image">
+        <img src="/image/image.png" alt="Doctor" />
+    </div>
+</div>
+
+@section Scripts {
+<script>
+$(document).ready(function () {
+
+    /* ─── Kendo TextBox widgets ─── */
+    $("#c_Name").kendoTextBox();
+    $("#c_Email").kendoTextBox();
+    $("#c_Mobile").kendoTextBox();
+    $("#c_Password").kendoTextBox();
+
+    /* ─── State DropDownList ─── */
+    $("#c_StateId").kendoDropDownList({
+        dataTextField: "c_StateName",
+        dataValueField: "c_StateId",
+        optionLabel: "— Select State —",
+        dataSource: {
+            transport: {
+                read: {
+                    url: "/Auth/getAllState",
+                    dataType: "json"
+                }
+            }
+        }
+    });
+
+    /* ─── City DropDownList (Cascaded from State) ─── */
+    $("#c_CityId").kendoDropDownList({
+        autoBind: false,
+        cascadeFrom: "c_StateId",
+        dataTextField: "c_CityName",
+        dataValueField: "c_CityId",
+        optionLabel: "— Select City —",
+        dataSource: {
+            transport: {
+                read: {
+                    url: "/Auth/GetCities",
+                    dataType: "json",
+                    data: function() {
+                        return { StateId: $("#c_StateId").val() };
+                    }
+                }
+            }
+        }
+    });
+
+    /* ─── Image Preview ─── */
+    $("#c_ImageFile").on("change", function () {
+        var file = this.files[0];
+        if (!file) return;
+
+        // 5 MB guard
+        if (file.size > 5 * 1024 * 1024) {
+            alert("File size exceeds 5 MB. Please choose a smaller image.");
+            $(this).val("");
+            return;
+        }
+
+        var reader = new FileReader();
+        reader.onload = function (e) {
+            $("#imagePreview").attr("src", e.target.result).show();
+            $("#uploadArea .upload-icon").hide();
+            $("#uploadArea p").hide();
+        };
+        reader.readAsDataURL(file);
+    });
+
+    /* ─── Client-side Validation ─── */
+    var isValid = true;
+
+    function clearErrors() {
+        $(".field-error").text("");
+        isValid = true;
+    }
+
+    function showError(id, msg) {
+        $("#" + id).text(msg);
+        isValid = false;
+    }
+
+    function validateField(fieldId) {
+        var value = $("#" + fieldId).val().trim();
+        var errorId = "";
+        var emailPattern = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+        var mobilePattern = /^[6-9]\d{9}$/;
+        var passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@@#$%^&*]).{8,}$/;
+
+        switch (fieldId) {
+            case "c_Name":
+                errorId = "nameError";
+                if (!value) showError(errorId, "Full name is required.");
+                else if (value.length < 2) showError(errorId, "Name must be at least 2 characters.");
+                else $("#" + errorId).text("");
+                break;
+            case "c_Email":
+                 errorId = "emailError";
+                 if (!value) showError(errorId, "Email address is required.");
+                 else if (!emailPattern.test(value)) showError(errorId, "Please enter a valid email address.");
+                 else $("#" + errorId).text("");
+                 break;
+            case "c_Mobile":
+                errorId = "mobileError";
+                if (!value) showError(errorId, "Mobile number is required.");
+                else if (!mobilePattern.test(value)) showError(errorId, "Enter a valid 10-digit Indian mobile number.");
+                else $("#" + errorId).text("");
+                break;
+            case "c_Password":
+                errorId = "passwordError";
+                var rawValue = $("#" + fieldId).val();
+                if (!rawValue) showError(errorId, "Password is required.");
+                else if (!passwordPattern.test(rawValue)) showError(errorId, "Min 8 chars with uppercase, lowercase, number & special character.");
+                else $("#" + errorId).text("");
+                break;
+        }
+    }
+
+    // Real-time validation for TextBoxes
+    $("#c_Name, #c_Email, #c_Mobile, #c_Password").on("input change", function () {
+        var id = $(this).attr("id");
+        validateField(id);
+    });
+
+    // Real-time validation for Gender
+    $("input[name='c_Gender']").on("change", function () {
+        if ($(this).is(":checked")) {
+            $("#genderError").text("");
+        }
+    });
+
+    // Real-time validation for State
+    var stateDDL = $("#c_StateId").data("kendoDropDownList");
+    if (stateDDL) {
+        stateDDL.bind("change", function () {
+            if (this.value()) {
+                $("#stateError").text("");
+            } else {
+                showError("stateError", "Please select a state.");
+            }
+        });
+    }
+
+    // Real-time validation for City
+    var cityDDL = $("#c_CityId").data("kendoDropDownList");
+    if (cityDDL) {
+        cityDDL.bind("change", function () {
+            if (this.value()) {
+                $("#cityError").text("");
+            } else {
+                showError("cityError", "Please select a city.");
+            }
+        });
+    }
+
+    $("#registerForm").on("submit", function (e) {
+        clearErrors();
+
+        // Trigger validation for all fields
+        validateField("c_Name");
+        validateField("c_Email");
+        validateField("c_Mobile");
+        validateField("c_Password");
+
+        // Gender
+        if (!$("input[name='c_Gender']:checked").val()) {
+            showError("genderError", "Please select a gender.");
+        }
+
+        // State
+        var stateDDL = $("#c_StateId").data("kendoDropDownList");
+        if (!stateDDL || !stateDDL.value()) {
+            showError("stateError", "Please select a state.");
+        }
+
+        // City
+        var cityDDL = $("#c_CityId").data("kendoDropDownList");
+        if (!cityDDL || !cityDDL.value()) {
+            showError("cityError", "Please select a city.");
+        }
+
+        if (!isValid) {
+            e.preventDefault();
+        }
+    });
+
+});
+</script>
+}
